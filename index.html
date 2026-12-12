@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GA6 Night Chart — live watcher status</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --line:#30363d; --text:#e6edf3;
+    --muted:#8b949e; --green:#3fb950; --amber:#d29922; --blue:#58a6ff; --red:#f85149;
+    --mono: ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  .wrap{max-width:900px;margin:0 auto;padding:28px 20px 60px}
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between}
+  h1{font-size:20px;margin:0;font-weight:600}
+  h1 span{color:var(--muted);font-weight:400}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-top:18px}
+  .status-row{display:flex;flex-wrap:wrap;align-items:center;gap:18px}
+  .pill{display:inline-flex;align-items:center;gap:9px;font-weight:600;font-size:15px;
+        padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:#0d1117}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--muted);flex:none}
+  .pill.idle .dot{background:var(--blue);animation:pulse 2s infinite}
+  .pill.open{border-color:var(--green)} .pill.open .dot{background:var(--green);animation:pulse 1s infinite}
+  .pill.done{border-color:var(--green)} .pill.done .dot{background:var(--green)}
+  .pill.err{border-color:var(--red)} .pill.err .dot{background:var(--red)}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+  .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-top:18px}
+  .kv div{background:#0d1117;border:1px solid var(--line);border-radius:9px;padding:10px 12px}
+  .kv dt{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 3px}
+  .kv dd{margin:0;font-size:15px;font-variant-numeric:tabular-nums;word-break:break-word}
+  .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;align-items:center}
+  button,.btn{font:inherit;font-weight:600;cursor:pointer;border-radius:8px;border:1px solid var(--line);
+        background:#21262d;color:var(--text);padding:9px 16px;text-decoration:none;display:inline-block}
+  button:hover,.btn:hover{background:#30363d;border-color:#8b949e}
+  button.primary{background:#238636;border-color:#2ea043;color:#fff}
+  button.primary:hover{background:#2ea043}
+  .hint{color:var(--muted);font-size:13px}
+  #logwrap{margin-top:20px;display:none}
+  #logwrap.show{display:block}
+  .logbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .logbar h2{font-size:14px;margin:0;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+  #log{max-height:60vh;overflow:auto;background:#010409;border:1px solid var(--line);border-radius:10px;
+       padding:14px;margin:0;font-family:var(--mono);font-size:12.5px;line-height:1.5;white-space:pre-wrap;
+       word-break:break-word;color:#c9d1d9}
+  #log .lt{color:#7ee787}
+  .foot{margin-top:26px;color:var(--muted);font-size:12.5px}
+  .foot a{color:var(--blue)}
+  .err{color:var(--red)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>GA6 Night Chart <span>· unattended watcher</span></h1>
+    <a class="btn" id="actionsLink" target="_blank" rel="noopener">GitHub Actions</a>
+  </header>
+
+  <section class="card">
+    <div class="status-row">
+      <span class="pill idle" id="pill"><span class="dot"></span><span id="pillText">Loading…</span></span>
+      <span class="hint">checks the chart status every <strong>30&nbsp;seconds</strong> · this page's status + log are republished every few minutes</span>
+    </div>
+
+    <dl class="kv">
+      <div><dt>Last check (UTC)</dt><dd id="lastUtc">—</dd></div>
+      <div><dt>Last check (your time)</dt><dd id="lastLocal">—</dd></div>
+      <div><dt>Ago</dt><dd id="ago">—</dd></div>
+      <div><dt>Score</dt><dd id="score">—</dd></div>
+      <div><dt>Report</dt><dd><a id="reportLink" href="#" target="_blank" rel="noopener">report.json</a></dd></div>
+    </dl>
+
+    <div class="actions">
+      <button class="primary" id="logBtn" aria-expanded="false" aria-controls="logwrap">View log</button>
+      <button id="refreshBtn">Refresh now</button>
+      <span class="hint" id="note"></span>
+    </div>
+
+    <div id="logwrap">
+      <div class="logbar">
+        <h2>Activity log (all lines, newest last)</h2>
+        <div>
+          <a class="btn" id="rawLink" href="logs.txt" target="_blank" rel="noopener">Open raw</a>
+          <a class="btn" id="dlLink" href="logs.txt" download="ga6-logs.txt">Download</a>
+        </div>
+      </div>
+      <pre id="log">Loading log…</pre>
+    </div>
+  </section>
+
+  <p class="foot">
+    Runs on GitHub Actions — your laptop can stay off. The agent opens the chart in headless Chromium,
+    extracts the exact values, publishes <a href="report.json" target="_blank" rel="noopener">report.json</a>
+    and submits it. A watchdog runs every 30 minutes and restarts the watcher if it ever goes quiet.
+    <span id="footStatus"></span>
+  </p>
+</div>
+
+<script>
+const REPO = "22f2000145/ga6-night-chart";
+const REPO_URL = "https://github.com/" + REPO;
+document.getElementById("actionsLink").href = REPO_URL + "/actions";
+document.getElementById("reportLink").href = REPO_URL + "/blob/main/report.json";
+
+const $ = id => document.getElementById(id);
+let logOpen = false;
+let lastUpdated = null;
+
+function fmtLocal(iso){
+  if(!iso) return "—";
+  const d = new Date(iso);
+  return isNaN(d) ? iso : d.toLocaleString();
+}
+function ago(iso){
+  if(!iso) return "—";
+  const t = new Date(iso).getTime();
+  if(isNaN(t)) return "—";
+  let s = Math.max(0, Math.round((Date.now() - t)/1000));
+  if(s < 60) return s + "s ago";
+  if(s < 3600) return Math.floor(s/60) + "m " + (s%60) + "s ago";
+  if(s < 86400) return Math.floor(s/3600) + "h " + Math.floor((s%3600)/60) + "m ago";
+  return Math.floor(s/86400) + "d ago";
+}
+
+function paint(s){
+  const pill = $("pill"), txt = $("pillText"), note = $("note");
+  lastUpdated = s && s.updated ? s.updated : lastUpdated;
+  const ageSec = lastUpdated ? (Date.now() - new Date(lastUpdated).getTime()) / 1000 : null;
+
+  pill.className = "pill idle";
+  let label = "Watching — no chart open";
+  if(!s){ label = "Waiting for first update…"; }
+  else if(s.score >= 1){ pill.className = "pill done"; label = "Done — full mark recorded"; }
+  else if(s.active){ pill.className = "pill open"; label = "Chart is OPEN — solving"; }
+  else if(/error/i.test(s.note||"")){ pill.className = "pill err"; label = "Status check error"; }
+  if(ageSec !== null && ageSec > 2400 && !(s && s.score >= 1)){
+    pill.className = "pill err";
+    label = "No update for " + Math.round(ageSec / 60) + " min — watchdog will restart the watcher";
+  }
+  txt.textContent = label;
+
+  $("lastUtc").textContent = lastUpdated ? new Date(lastUpdated).toISOString().replace("T"," ").replace(".000Z"," UTC") : "—";
+  $("lastLocal").textContent = fmtLocal(lastUpdated);
+  $("ago").textContent = ago(lastUpdated);
+  $("score").textContent = s && (s.score !== undefined) ? s.score + " / 1" : "—";
+  note.textContent = s && s.note ? "last note: " + s.note : "";
+}
+
+async function loadStatus(){
+  try{
+    const r = await fetch("status.json?t=" + Date.now(), {cache:"no-store"});
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    paint(await r.json());
+  }catch(e){
+    paint({updated:lastUpdated, score:undefined, active:false, note:"status.json not published yet ("+e.message+")"});
+  }
+}
+
+function esc(t){
+  return t.replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+}
+
+async function loadLog(){
+  const pre = $("log");
+  try{
+    const r = await fetch("logs.txt?t=" + Date.now(), {cache:"no-store"});
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    let t = await r.text();
+    // highlight the leading "YYYY-MM-DD HH:MM:SS " timestamp
+    pre.innerHTML = esc(t).replace(/^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)/gm, '<span class="lt">$1</span>');
+    pre.scrollTop = pre.scrollHeight;
+  }catch(e){
+    pre.innerHTML = '<span class="err">Could not load logs.txt (' + esc(e.message) + ').</span>';
+  }
+}
+
+function toggleLog(){
+  logOpen = !logOpen;
+  $("logwrap").classList.toggle("show", logOpen);
+  $("logBtn").textContent = logOpen ? "Hide log" : "View log";
+  $("logBtn").setAttribute("aria-expanded", String(logOpen));
+  if(logOpen) loadLog();
+}
+
+$("logBtn").addEventListener("click", toggleLog);
+$("refreshBtn").addEventListener("click", () => { loadStatus(); if(logOpen) loadLog(); });
+
+// refresh status every 30s to mirror the checker's cadence
+loadStatus();
+setInterval(() => { loadStatus(); if(logOpen) loadLog(); }, 30000);
+</script>
+</body>
+</html>
