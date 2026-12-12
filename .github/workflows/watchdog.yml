@@ -1,0 +1,32 @@
+name: ga6-watchdog
+on:
+  schedule:
+    # every 30 minutes: if the watcher stopped publishing, start it again
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+    inputs:
+      stale_seconds:
+        description: "Test override: 0 forces a dispatch"
+        required: false
+        default: ""
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: ga6-watchdog
+  cancel-in-progress: true
+jobs:
+  watchdog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Restart the watcher if it has gone quiet
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          STALE_SECONDS: ${{ github.event.inputs.stale_seconds || '2100' }}
+        run: python watchdog.py
