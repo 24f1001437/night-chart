@@ -1350,3 +1350,19 @@
 2026-12-13 06:44:52 no chart open
 2026-12-13 06:45:22 no chart open
 2026-12-13 06:45:53 no chart open
+2026-12-13 08:51:11 polling /night-chart-status every 30s for 21000s
+2026-12-13 08:51:12 no chart open
+2026-12-13 08:51:42 no chart open
+2026-12-13 08:52:13 no chart open
+2026-12-13 08:52:43 no chart open
+2026-12-13 08:53:14 no chart open
+2026-12-13 08:53:44 no chart open
+2026-12-13 08:54:14 no chart open
+2026-12-13 08:54:45 no chart open
+2026-12-13 08:55:15 no chart open
+2026-12-13 08:55:46 no chart open
+2026-12-13 08:56:16 no chart open
+2026-12-13 08:56:47 no chart open
+2026-12-13 08:57:17 no chart open
+2026-12-13 08:57:47 no chart open
+2026-12-13 08:58:18 no chart open
