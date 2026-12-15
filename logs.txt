@@ -5421,3 +5421,19 @@
 2026-12-15 04:03:18 no chart open
 2026-12-15 04:03:48 no chart open
 2026-12-15 04:04:19 no chart open
+2026-12-15 04:10:58 polling /night-chart-status every 30s for 20400s
+2026-12-15 04:10:58 no chart open
+2026-12-15 04:11:29 no chart open
+2026-12-15 04:11:59 no chart open
+2026-12-15 04:12:29 no chart open
+2026-12-15 04:12:59 no chart open
+2026-12-15 04:13:30 no chart open
+2026-12-15 04:14:00 no chart open
+2026-12-15 04:14:30 no chart open
+2026-12-15 04:15:01 no chart open
+2026-12-15 04:15:31 no chart open
+2026-12-15 04:16:01 no chart open
+2026-12-15 04:16:31 no chart open
+2026-12-15 04:17:01 no chart open
+2026-12-15 04:17:32 no chart open
+2026-12-15 04:18:02 no chart open
