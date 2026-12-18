@@ -13388,3 +13388,19 @@
 2026-12-18 00:13:55 no chart open
 2026-12-18 00:14:26 no chart open
 2026-12-18 00:14:56 no chart open
+2026-12-18 00:23:18 polling /night-chart-status every 30s for 20400s
+2026-12-18 00:23:19 no chart open
+2026-12-18 00:23:49 no chart open
+2026-12-18 00:24:20 no chart open
+2026-12-18 00:24:50 no chart open
+2026-12-18 00:25:20 no chart open
+2026-12-18 00:25:51 no chart open
+2026-12-18 00:26:21 no chart open
+2026-12-18 00:26:52 no chart open
+2026-12-18 00:27:22 no chart open
+2026-12-18 00:27:52 no chart open
+2026-12-18 00:28:23 no chart open
+2026-12-18 00:28:53 no chart open
+2026-12-18 00:29:24 no chart open
+2026-12-18 00:29:54 no chart open
+2026-12-18 00:30:25 no chart open
