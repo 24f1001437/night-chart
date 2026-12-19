@@ -320,14 +320,16 @@ def collect_strings(objs, extra):
 
 
 def find_assignment(objs, text):
+    """Return (value, reliable). A JSON key named assignment/assignment_id is reliable;
+    a match in free page text is only a weak guess."""
     for root in objs:
         for o in walk(root):
             if isinstance(o, dict):
                 for k, v in o.items():
                     if re.fullmatch(r"assignment(_?id)?", str(k), re.I) and isinstance(v, str) and v:
-                        return v
-    m = re.search(r"(?:assignment|ID)\s*(?:id)?\s*[:#]?\s*([A-Za-z0-9][A-Za-z0-9_-]{3,40})", text, re.I)
-    return m.group(1) if m else None
+                        return v, True
+    m = re.search(r"\b(?:assignment|ID)\b\s*(?:id\b)?\s*[:#]?\s*([A-Za-z0-9][A-Za-z0-9_-]{3,40})\b", text, re.I)
+    return (m.group(1) if m else None), False
 
 
 def parse_json_safe(s):
@@ -344,6 +346,7 @@ def gemini_extract(dump, shots, partial, assignment_hint):
     Google AI Studio tier (GEMINI_API_KEY). Never raises.
     """
     if not GEMINI_KEY:
+        log("GEMINI_API_KEY is NOT set - vision fallback skipped (add it as a repository secret)")
         return None
     page = dump.get("page", {})
     prompt = (
@@ -416,6 +419,27 @@ def expected_codes(objs):
     return best
 
 
+def save_debug(dump, values, assignment):
+    """Write a redacted text snapshot of what the page looked like, so a failed window can be diagnosed."""
+    try:
+        page = dump.get("page", {})
+        tags = {}
+        for n in page.get("nodes", []):
+            tags[n.get("tag", "?")] = tags.get(n.get("tag", "?"), 0) + 1
+        txt = ("title: %s\nassignment guess: %r\nvalues found: %d\ndom tag counts: %s\n"
+               "libs found: %s\ntooltips: %d\nresponses: %s\n\n--- page text ---\n%s\n\n--- sample nodes ---\n%s\n") % (
+            page.get("title"), assignment, len(values), json.dumps(tags),
+            list((page.get("libs") or {}).keys()), len(dump.get("tooltips", [])),
+            [r["url"] for r in dump.get("responses", [])][:15],
+            page.get("text", "")[:6000], json.dumps(page.get("nodes", [])[:60])[:6000])
+        os.makedirs(os.path.join(OUT, "debug"), exist_ok=True)
+        with open(os.path.join(OUT, "debug", "last_failure.txt"), "w") as f:
+            f.write(redact(txt))
+        git_commit(["debug/last_failure.txt", "logs.txt", "status.json"], "Save diagnostics for failed extraction")
+    except Exception as e:  # never let diagnostics break the watcher
+        log("save_debug failed:", type(e).__name__)
+
+
 def extract():
     # 1) questionData may itself be JSON
     code, ct, body = http("GET", "/questionData?" + QUERY)
@@ -433,11 +457,11 @@ def extract():
         tv = text_values(collect_strings(objs, [text]))
         if len(tv) > len(values):
             values = tv
-    assignment = find_assignment(objs, dump["page"].get("text", ""))
+    assignment, reliable = find_assignment(objs, dump["page"].get("text", ""))
     expected = expected_codes(objs)
     # Ask the LLM whenever we may be missing dates, not just when we found almost none:
     # a partial answer that repeats every attempt is worse than a filled-in one.
-    need_llm = len(values) < 3 or not assignment or (expected and len(values) < len(expected))
+    need_llm = len(values) < 3 or not reliable or (expected and len(values) < len(expected))
     if need_llm:
         log(f"extraction incomplete (assignment={assignment!r}, "
             f"{len(values)}/{len(expected) if expected else '?'} dates); trying Gemini fallback")
@@ -447,10 +471,11 @@ def extract():
             merged.update(values)  # direct parsing wins on conflicts
             if len(merged) >= len(values):
                 values = merged
-            if not assignment and llm.get("assignment"):
+            if not reliable and llm.get("assignment"):
                 assignment = llm["assignment"]
             log(f"after fallback: {len(values)} dates")
     if not values or not assignment:
+        save_debug(dump, values, assignment)
         raise RuntimeError(f"could not extract assignment/values (assignment={assignment!r}, dates={len(values)})")
     return {"assignment": assignment, "values": {k: int(round(v)) for k, v in values.items()}}
 
@@ -496,7 +521,7 @@ def submit(url):
 
 
 CHECK_INTERVAL = int(os.environ.get("CHECK_SECONDS", "30"))
-MAX_ATTEMPTS = int(os.environ.get("MAX_ATTEMPTS", "8"))
+MAX_ATTEMPTS = int(os.environ.get("MAX_ATTEMPTS", "40"))
 
 
 def main():
